@@ -2,90 +2,51 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.Pool;
 
-public class Spawner : MonoBehaviour
+public class Spawner<T> : MonoBehaviour where T : MonoBehaviour ,ISpawnable<T>
 {
-    [SerializeField] private Cube _prefab;
-    [SerializeField] private ColorChanger _colorChanger;
-
-    [SerializeField] private float _height;
-    [SerializeField] private MeshCollider _spawnPlaceMesh;
-
-    [SerializeField] private float _delay = 1f;
-    [SerializeField] private bool _isSpawning = true;
-    private WaitForSecondsRealtime _time;
-
-    private ObjectPool<Cube> _pool;
+    private T _prefab;
+    private ObjectPool<T> _pool;
     private int _poolCapacity = 10;
     private int _poolDefaultCapacity = 10;
 
-    private float _maxLifeTime = 5f;
-    private float _minLifeTime = 2f;
-
-    private void Awake()
+    public void Initialize(T prefab)
     {
-        _time = new WaitForSecondsRealtime(_delay);
-        _pool = new ObjectPool<Cube>(
+        _prefab = prefab;
+
+        _pool = new ObjectPool<T>(
             createFunc: () => CreateFunc(),
-            actionOnGet: (cube) => ActionOnGet(cube),
-            actionOnRelease: (cube) => cube.gameObject.SetActive(false),
-            actionOnDestroy: (cube) => Destroy(cube.gameObject),
+            actionOnGet: (spawnable) => ActionOnGet(spawnable),
+            actionOnRelease: (spawnable) => spawnable.gameObject.SetActive(false),
+            actionOnDestroy: (spawnable) => Destroy(spawnable.gameObject),
             collectionCheck: true,
             defaultCapacity: _poolDefaultCapacity,
             maxSize: _poolCapacity);
     }
 
-    private void Start()
+    public T SpawnAtPosition(Vector3 position)
     {
-        StartCoroutine(SpawnCubesCoroutine());
+        T spawnable = _pool.Get();
+        spawnable.transform.position = position;
+
+        return spawnable;
     }
 
-    private Cube CreateFunc()
+    private T CreateFunc()
     {
-        Cube cube = Instantiate(_prefab);
-        cube.SetColorChanger(_colorChanger);
+        T spawnable = Instantiate(_prefab);
 
-        return cube;
+        return spawnable;
     }
 
-    private IEnumerator SpawnCubesCoroutine()
+    private void ActionOnGet(T spawnable)
     {
-        while (_isSpawning)
-        {
-            GetCube();
-            yield return _time;
-        }
+        spawnable.gameObject.SetActive(true);
+        spawnable.OnDespawned += OnDied;
     }
 
-    private void GetCube()
+    private void OnDied(T spawnable)
     {
-        _pool.Get();
-    }
-
-    private void ActionOnGet(Cube cube)
-    {
-        cube.ResetParameters(GetRandomLifeTime(), GetRandomSpawnPosition());
-        cube.gameObject.SetActive(true);
-        cube.Died += OnDied;
-    }
-
-    private void OnDied(Cube cube)
-    {
-        _pool.Release(cube);
-        cube.Died -= OnDied;
-    }
-
-    private Vector3 GetRandomSpawnPosition()
-    {
-        Bounds bounds = _spawnPlaceMesh.bounds;
-
-        float randomX = Random.Range(bounds.min.x, bounds.max.x);
-        float randomZ = Random.Range(bounds.min.z, bounds.max.z);
-
-        return new Vector3(randomX, _height + bounds.max.y, randomZ);
-    }
-
-    private float GetRandomLifeTime()
-    {
-        return Random.Range(_minLifeTime, _maxLifeTime);
+        _pool.Release(spawnable);
+        spawnable.OnDespawned -= OnDied;
     }
 }

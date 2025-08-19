@@ -1,18 +1,15 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class Bomb : MonoBehaviour
+public class Bomb : MonoBehaviour, ISpawnable<Bomb>
 {
-    // Start is called before the first frame update
-    void Start()
-    {
-        
-    }
+    public event Action<Bomb, Vector3> OnDespawned;
 
-    // Update is called once per frame
-    void Update()
+    
+    public void SetParameters()
     {
-        
+        throw new NotImplementedException();
     }
 }
