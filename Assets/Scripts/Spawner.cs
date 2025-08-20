@@ -16,19 +16,25 @@ public class Spawner<T> : MonoBehaviour where T : MonoBehaviour ,ISpawnable<T>
         _pool = new ObjectPool<T>(
             createFunc: () => CreateFunc(),
             actionOnGet: (spawnable) => ActionOnGet(spawnable),
-            actionOnRelease: (spawnable) => spawnable.gameObject.SetActive(false),
+            actionOnRelease: (spawnable) => ActionOnRelease(spawnable),
             actionOnDestroy: (spawnable) => Destroy(spawnable.gameObject),
             collectionCheck: true,
             defaultCapacity: _poolDefaultCapacity,
             maxSize: _poolCapacity);
     }
 
-    public T SpawnAtPosition(Vector3 position)
+    public T SpawnAtPosition(float lifeTime, Vector3 position)
     {
         T spawnable = _pool.Get();
-        spawnable.transform.position = position;
+        spawnable.SetParameters(lifeTime, position);
 
         return spawnable;
+    }
+
+    private void ActionOnRelease(T spawnable)
+    {
+        spawnable.ResetParameters();
+        spawnable.gameObject.SetActive(false);
     }
 
     private T CreateFunc()
@@ -44,7 +50,7 @@ public class Spawner<T> : MonoBehaviour where T : MonoBehaviour ,ISpawnable<T>
         spawnable.OnDespawned += OnDied;
     }
 
-    private void OnDied(T spawnable)
+    private void OnDied(T spawnable, Vector3 position)
     {
         _pool.Release(spawnable);
         spawnable.OnDespawned -= OnDied;

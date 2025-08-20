@@ -2,16 +2,32 @@
 using System.Collections;
 using UnityEngine;
 
-public class Cube : MonoBehaviour, ISpawnable<Cube>
+public class Cube : BaseSpawnable, ISpawnable<Cube>
 {
+    [SerializeField] private LayerMask _layerMask;
+    private bool isFirstCollision = true;
+
     public event Action<Cube,Vector3> OnDespawned;
 
-    private float _lifeTime;
-    private Vector3 _position;
-
-    public void SetParameters(float lifeTime, Vector3 position)
+    private IEnumerator DeathTimerCoroutine()
     {
-        _lifeTime = lifeTime;
-        _position = position;
+        yield return _time;
+        OnDespawned?.Invoke(this, transform.position);
     }
+
+    //private void OnCollisionEnter(Collision collision)
+    //{
+    //    StartCoroutine(DeathTimerCoroutine());
+    //}
+
+    private void OnCollisionEnter(Collision collision)
+    {
+        if ((_layerMask.value & (1 << collision.gameObject.layer)) != 0 && isFirstCollision)
+        {
+            isFirstCollision = false;
+            //_renderer.material.color = _colorChanger.GetRandomColor();
+            StartCoroutine(DeathTimerCoroutine());
+        }
+    }
+
 }
